@@ -1,0 +1,12 @@
+[submodule "pymss-core"]
+	path = pymss-core
+	url = https://github.com/baicai-1145/pymss-core.git
+	branch = roformer-exp
+[submodule "pymss"]
+	path = pymss
+	url = https://github.com/baicai-1145/pymss.git
+	branch = roformer-exp
+[submodule "pymsst"]
+	path = pymsst
+	url = https://github.com/baicai-1145/pymsst.git
+	branch = roformer-exp

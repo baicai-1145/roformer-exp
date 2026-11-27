@@ -1,0 +1,9 @@
+.tmp/
+.venv/
+.DS_Store
+__pycache__/
+*.py[cod]
+*.pt
+*.ckpt
+*.safetensors
+runs/

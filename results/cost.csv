@@ -1,0 +1,11 @@
+# Single-forward cost on Ascend NPU, b=1, 131584 samples (dim_f=1024, dim_t=256).
+# FLOPs and latency measured with .tmp/flops.py on the same device; step time from the 450/413 ms
+# observed during training of hourglass / hourglass_fast and 470 ms for static_stride.
+variant,params,gflops,latency_ms,delta_gflops_vs_static_stride,step_ms
+baseline,24591340,,
+conv_time,21852956,,
+conv_time_d16,22000412,,
+pool_kv,21582624,,
+static_stride,20274048,97.1,10.9,0.0%,470
+hourglass,20267200,58.1,7.7,-40.2%,450
+hourglass_fast,20264896,51.8,7.1,-46.7%,413
