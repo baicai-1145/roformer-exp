@@ -1,0 +1,39 @@
+# `patch_ffn` / `patch_ffn_fast`：用无损时间打包 `PatchSwiGLU` 翻过 `hourglass` 悬崖
+
+## 1. 动机与 `SubRoformer` 启发
+
+`hourglass` 踩到 −1.13 dB 悬崖后，对照 `SubRoformer`（`patch_size=(4, 1)` + 宏观 U-Net + `SiLUFusion`）做了 14 组受控消融（RTX 3080 Ti，MUSDB18-HQ 无损 16-bit FLAC，`l1_multistft`，`bs=4`，`EMA 0.999`，`seed=0`），结论收敛为三条硬定律：
+
+1. **不能破坏 L0–L2 全帧率频率混合与 L0/L4 全帧 `PooledKVAttention`**：直接照搬 `SubRoformer` 宏观 `T/4` U-Net（缺少 L0 全帧长程注意力、压缩 L0–L2 频带帧率）会导致 `p10` 崩塌窗掉 2+ dB。
+2. **门控必须在时间卷积之前**：`TemporalConvBlock`（先 `SwiGLU` 后 `DWConv(k=31)`）在频谱分离上显著优于 `TimeMixBlock`（先 `DWConv` 后 `SwiGLU`）；且 `GRN` 在 CPU 上带来 +32% 访存开销，不应保留。
+3. **`SubRoformer` 真正可迁移的杀手锏是「无损时间打包（concat 通道换时间，零平均、零广播）」**：把 `static_stride` 中占 60% 算力的 `GELU FFN(mult=4)` 与有损广播 `BlockFeedForward` 替换为 **`PatchSwiGLU`**，就能在保住 L0–L2 全帧率铁律的同时把算力砍掉近一半、质量反而反超！
+
+## 2. 机制
+
+| 轴 / 层 | `static_stride` | `patch_ffn` | `patch_ffn_fast` |
+|---|---|---|---|
+| 时间轴 L0, L4 | `PooledKVAttention(s=4)` | 同左（全帧 Q，4 帧 KV） | 同左 |
+| 时间轴 L1, L2, L3, L5 | `TemporalConvBlock(mult=4, k=31)` | `TemporalConvBlock(mult=1.5, k=31)` | `TemporalConvBlock(mult=1.25, k=31)` |
+| 频率路由 L0–L2 | `StaticBandMixer`（全帧） | 同左（全帧） | 同左（全帧） |
+| 频率路由 L3–L5 | `SlowBandAttention`（4 次循环 `bmm`） | 单次 `bmm` 融合 `SlowBandAttention`（`0.75×heads`, `v_dim=dim_head//4`） | 同左（`0.5×heads`, `v_dim=dim_head//4`） |
+| 频率 FFN L0–L5 | L0–2 `GELU(4×)` + L3–5 `BlockFeedForward(s=4)` | 全层无损 **`PatchSwiGLU`**（stride `(1,2,2,4,4,4)`，隐藏宽 `(7/6, 1, 1, 1, 1, 1)×dim`） | 全层 **`PatchSwiGLU`**（stride `(1,2,2,4,4,4)`，隐藏宽 `(1, 0.75, ... )×dim`） |
+
+同时，`SlowBandAttention` 的 `FAST["band_bmm"]` 路径已升级为将 `stride` 折叠进 `V` 列维的**单次 `torch.bmm`**（与原循环版实测 `max abs diff = 0.00e+00`，`static_stride` 与 `patch_ffn` 共同受益），并且全部变体已统一支持 **`BSRoformer` 与 `MelBandRoformer`**（顺手修复了 `MelBandRoformer` 在 CUDA `bf16` 下 `torch.view_as_complex` 报错的问题）。
+
+## 3. 20k 同口径评测（MUSDB18-HQ 全 50 首 `num_overlap=4` + 164 窗）
+
+统一在 RTX 3080 Ti（`bf16 b=4`）与 8 核 CPU（`fp32`）上标定（`bs_roformer`, `mlp_expansion_factor=2` for `patch_ffn`）：
+
+| 模型 | 参数 | 3s GF (vs base) | 8s GF (vs base) | GPU 8s b4/样本 | CPU 3s (8t) | 164 窗中位 | **50 首全曲中位 SI-SDR** | **50 首中位 SDR** | **Active-3s 曲目中位** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `baseline` | 24.59M | 336.0 (1.0×) | 1125.8 (1.0×) | 45.19 ms (1.0×) | 1593.2 ms (1.0×) | — | — | — | — |
+| `pool_kv` | 21.58M | 187.8 (1.8×) | 507.0 (2.2×) | 31.65 ms (1.4×) | 887.6 ms (1.8×) | 4.778 dB | 4.385 dB | 5.661 dB | 5.402 dB |
+| `static_stride` | 20.27M | 98.2 (3.4×) | 267.1 (4.2×) | 21.12 ms (2.1×) | 493.5 ms (3.2×) | 4.736 dB | 4.267 dB | 5.490 dB | 5.418 dB |
+| **`patch_ffn` (`dim=192`)** | **11.88M** | **59.2 (5.7×)** | **162.9 (6.9×)** | **14.11 ms (3.2×)** | **229.6 ms (6.9×)** | **5.031 dB** | **4.436 dB** | **5.746 dB** | **5.648 dB** |
+| **`patch_ffn` (`dim=160`)** | **8.88M** | **43.3 (7.8×)** | **120.4 (9.4×)** | **12.44 ms (3.6×)** | **199.6 ms (8.0×)** | 4.313 dB | 3.710 dB | 5.182 dB | 5.237 dB |
+
+## 4. 代码位置与用法
+
+- `pymss_core/modules/bs_roformer/variants.py`：`PatchSwiGLU`、`PATCH_FFN_PROFILES`、单次 `bmm` 融合 `SlowBandAttention`、`forward_roformer_variant_mask_core`
+- `pymss_core/modules/bs_roformer/bs_roformer.py` & `mel_band_roformer.py`：双模型统一支持 `variant="patch_ffn"` / `"patch_ffn_fast"`
+- `pymsst` 训练：`pymsst train --model-type bs_roformer --variant patch_ffn ...`（或 `--model-type mel_band_roformer --variant patch_ffn`）

@@ -22,6 +22,8 @@
 | H3 | `static_stride` | 20,274,048 | `pool_kv` 时间轴 + 频率轴分层重构（前 3 层静态带混合，后 3 层 4 帧 block 路由） |
 | H4 | `hourglass` | 20,267,200 | 时间轴与频率轴都按层分配 stride / 潜带数，均衡档 |
 | H4s | `hourglass_fast` | 20,264,896 | 同 `hourglass`，更激进的 stride 分配 |
+| — | `patch_ffn` | 19,626,234（`mlp=4`）/ 11,882,490（`mlp=2`） | `static_stride` + 全层无损 4 帧 `PatchSwiGLU` + 精简时间卷积(`mult=1.5`) + 单 BMM 融合 `SlowBandAttention`（同时支持 `BSRoformer` 与 `MelBandRoformer`） |
+| — | `patch_ffn_fast` | 18,940,916（`mlp=4`）/ 11,197,172（`mlp=2`） | 同 `patch_ffn`，时间卷积 `mult=1.0`，面向极致速度档 |
 
 参数量的指纹式一致（逐位相同）是迁移正确的直接证据：`2350 -> 20,274,048` 等数字与历史实验记录完全对齐。
 
@@ -56,6 +58,7 @@
 | `docs/02-pool-kv.md` | `pool_kv`：4 层卷积 + 2 层池化 KV attention，超越 baseline 的原因 |
 | `docs/03-static-stride.md` | `static_stride`：频率轴分层重构，以及频率轴冻结权重审计 |
 | `docs/04-hourglass.md` | `hourglass` / `hourglass_fast`：双轴降帧率，−1.1 dB 悬崖与停止理由 |
+| `docs/05-patch-ffn.md` | `patch_ffn` / `patch_ffn_fast`：突破 hourglass 悬崖，50 首完整测试集胜出 `pool_kv` / `static_stride` 且 GFLOP 再降 40%+ |
 
 ## 4. 已被证伪的方向
 

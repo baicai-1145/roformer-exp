@@ -31,6 +31,10 @@ roformer-exp/
 | `static_stride` | `pool_kv` 时间轴 + 频率轴分层降帧率 | 20.27M | 9.103 dB |
 | `hourglass` | 时间 + 频率双轴按层降帧率（均衡） | 20.27M | 7.182 @25k |
 | `hourglass_fast` | 同上，更激进 | 20.26M | 7.807 @45k |
+| `patch_ffn` | `pool_kv` + 瘦身门控卷积 + 单 `bmm` `SlowBandAttention` + 无损时间打包 `PatchSwiGLU` | 11.88M* | 20k 全 50 首反超 `pool_kv` / `static_stride` |
+| `patch_ffn_fast` | 同 `patch_ffn`，更紧凑的卷积/FFN/慢带注意力宽度 | ~9.5M* | — |
+
+\* `mlp_expansion_factor=2`（`dim=192` 下 `patch_ffn` 约 `11.88M / 59.2 GF`，`dim=160` 下约 `8.88M / 43.3 GF`），支持 `BSRoformer` 与 `MelBandRoformer`。
 
 变体名接受展示写法（`PoolKV`、`ConvTime-D16`、`Hourglass-Fast` 等），内部统一归一化成 snake_case。
 
@@ -68,6 +72,7 @@ model:
 | [`docs/02-pool-kv.md`](docs/02-pool-kv.md) | `pool_kv`：为什么只留 2 层 attention 能反超 baseline |
 | [`docs/03-static-stride.md`](docs/03-static-stride.md) | 频率轴分层重构与冻结权重审计 |
 | [`docs/04-hourglass.md`](docs/04-hourglass.md) | 双轴降帧率的 −1.1 dB 悬崖与停止理由 |
+| [`docs/05-patch-ffn.md`](docs/05-patch-ffn.md) | `patch_ffn`：从 `SubRoformer` 提取无损时间打包 `PatchSwiGLU` 翻过悬崖 |
 
 指标：`results/median-sisdr.csv`（逐 5k step 曲线）、`results/cost.csv`（参数/FLOPs/延迟/step 时间）。
 
