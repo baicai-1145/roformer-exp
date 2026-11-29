@@ -1,7 +1,8 @@
 # MUSDB18-HQ test, 56 windows / 45 songs, EMA weights, median SI-SDR in dB.
 # Protocol: identical window list and inference settings across all arms.
-# Sources: local eval JSON archives (baseline/conv_time/conv_time_d16/pool_kv/static_stride)
-# and the Ascend NPU run directories (hourglass/hourglass_fast).
+# Sources: local eval JSON archives (baseline/conv_time/conv_time_d16/pool_kv/static_stride),
+# Ascend NPU run directories (hourglass/hourglass_fast), and Ascend 950PR aw.yaml-aligned
+# 50k run re-evaluated on unwrapped stock BSRoformer(variant="patch_ffn", mlp_expansion_factor=2).
 variant,step,median_dB
 baseline,5000,4.4670
 baseline,10000,6.1826
@@ -67,3 +68,13 @@ hourglass_fast,30000,7.2293
 hourglass_fast,35000,7.3044
 hourglass_fast,40000,7.7537
 hourglass_fast,45000,7.8066
+patch_ffn,5000,5.2822
+patch_ffn,10000,6.3537
+patch_ffn,15000,7.0189
+patch_ffn,20000,7.6020
+patch_ffn,25000,7.8828
+patch_ffn,30000,8.3674
+patch_ffn,35000,8.8627
+patch_ffn,40000,8.9263
+patch_ffn,45000,9.0833
+patch_ffn,50000,9.4726

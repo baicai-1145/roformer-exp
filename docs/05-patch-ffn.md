@@ -32,8 +32,31 @@
 | **`patch_ffn` (`dim=192`)** | **11.88M** | **59.2 (5.7×)** | **162.9 (6.9×)** | **14.11 ms (3.2×)** | **229.6 ms (6.9×)** | **5.031 dB** | **4.436 dB** | **5.746 dB** | **5.648 dB** |
 | **`patch_ffn` (`dim=160`)** | **8.88M** | **43.3 (7.8×)** | **120.4 (9.4×)** | **12.44 ms (3.6×)** | **199.6 ms (8.0×)** | 4.313 dB | 3.710 dB | 5.182 dB | 5.237 dB |
 
-## 4. 代码位置与用法
+## 4. 50k 正式 `aw.yaml` 对齐长训结果（Ascend 950PR）
+
+在单卡 Ascend 950PR 上按仓库历史 `aw.yaml` 完整配方（`bs=24`、`masked_loss(q=0.95, coarse=True)`、`grad_clip=0`、`attn/ff_dropout=0.1`、`AdamW(lr=5e-4, wd=0.01)` + `StepLR(40000, 0.9)`、EMA `0.999`、100% 独立随机 4-stem 混音 + `U(0.5, 1.5)` 响度增强）完成 **`patch_ffn`（`dim=192, mlp_expansion_factor=2`, 11.88M）** 50k 步训练。借助 `pymss_core.modules.bs_roformer.npu_fast`（批处理 `BandSplit/MaskEstimator`、Cube-Core `FastGemmSTFT/ISTFT`、NPU 融合 `RMSNorm`/`SwiGLU`/`DWConv`），稳态吞吐达 **`159.1 ms/step`（`150.8 samp/s`）**，全 50k 步仅耗时 **135.0 分钟**。
+
+全部 10 个 EMA 节点均在**原版未包装 `BSRoformer(variant="patch_ffn")`（标准 `fp32` STFT/iSTFT）**上独立严格重载复核（与 `results/median-sisdr.csv` 完全同口径）：
+
+| Step | `patch_ffn` (11.88M, `mlp=2`) | `baseline` (24.59M) | `pool_kv` (21.58M) | `static_stride` (20.27M) |
+|---:|---:|---:|---:|---:|
+| 5k | 5.2822 | 4.4670 | 5.0659 | 5.2363 |
+| 10k | 6.3537 | 6.1826 | 6.8178 | 6.3730 |
+| 15k | 7.0189 | 7.2399 | 7.7420 | 7.0883 |
+| 20k | 7.6020 | 7.8945 | 7.9724 | 7.7052 |
+| 25k | 7.8828 | 8.3216 | 8.2182 | 8.3155 |
+| 30k | 8.3674 | 8.4702 | 8.7422 | 8.3774 |
+| 35k | 8.8627 | 8.5701 | 8.8067 | 8.6254 |
+| 40k | 8.9263 | 8.8119 | 9.0456 | 8.6983 |
+| 45k | 9.0833 | 9.0258 | 9.4409 | 8.9329 |
+| **50k** | **9.4726**（`fp32: 9.4689`） | **9.2946** | **9.4062** | **9.1030** |
+
+- **56 窗同口径（50k 原版重载）**：中位 SI-SDR **`9.4726 dB`**（均值 `8.4642 dB`，`p10 = 1.874 dB`），以 **−51.7% 参数量、5.7×–6.9× 更低 FLOPs** 同时超过 `baseline`（**+0.178 dB**）、`pool_kv`（**+0.066 dB**）与 `static_stride`（**+0.370 dB**）。
+- **MUSDB18-HQ 全 50 首测试集（50k 原版重载，`chunk_size=131584`, `num_overlap=4`）**：中位 SI-SDR **`7.947 dB`**（均值 `7.046 dB`，`p10 = 3.626 dB`），中位 SDR **`8.527 dB`**（均值 `8.191 dB`）。
+
+## 5. 代码位置与用法
 
 - `pymss_core/modules/bs_roformer/variants.py`：`PatchSwiGLU`、`PATCH_FFN_PROFILES`、单次 `bmm` 融合 `SlowBandAttention`、`forward_roformer_variant_mask_core`
+- `pymss_core/modules/bs_roformer/npu_fast.py`：Ascend NPU 训练加速原语（`BatchedBandSplit`、`BatchedMaskEstimator`、`FastGemmSTFT/ISTFT`、`enable_npu_fast_training`、`export_standard_state_dict`）
 - `pymss_core/modules/bs_roformer/bs_roformer.py` & `mel_band_roformer.py`：双模型统一支持 `variant="patch_ffn"` / `"patch_ffn_fast"`
 - `pymsst` 训练：`pymsst train --model-type bs_roformer --variant patch_ffn ...`（或 `--model-type mel_band_roformer --variant patch_ffn`）

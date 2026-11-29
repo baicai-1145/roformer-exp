@@ -43,10 +43,11 @@
 | `baseline` | 9.295 | — | 24.59M | — |
 | `conv_time` | 8.609 | −0.69 | 21.85M | — |
 | `conv_time_d16` | 9.038 | −0.26 | 22.00M | — |
-| `pool_kv` | **9.406** | **+0.11** | 21.58M | — |
+| `pool_kv` | 9.406 | +0.11 | 21.58M | — |
 | `static_stride` | 9.103 | −0.19 | 20.27M | 97.1 GFLOP / 10.9 ms |
 | `hourglass` | 7.182 @25k | −1.13 @25k | 20.27M | 58.1 GFLOP / 7.7 ms（−40.2%） |
 | `hourglass_fast` | 7.807 @45k | −1.13 @45k | 20.26M | 51.8 GFLOP / 7.1 ms（−46.7%） |
+| `patch_ffn` | **9.473** | **+0.18** | **11.88M**（`mlp=2`） | **59.2 GFLOP / 5.2 ms**（−39.0%，950PR） |
 
 `hourglass` 与 `hourglass_fast` 的对照必须按同 step 比较，见 `docs/04-hourglass.md`。
 

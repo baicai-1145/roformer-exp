@@ -27,12 +27,12 @@ roformer-exp/
 | `conv_time` | 时间轴全换 gated DWConv(k=31) | 21.85M | 8.609 dB |
 | `conv_time_d8` | 并行空洞卷积 `{1, 8}` + gate dropout | 21.93M | — |
 | `conv_time_d16` | 并行空洞卷积 `{1, 4, 16}` + gate dropout | 22.00M | 9.038 dB |
-| `pool_kv` | 4 层卷积 + 2 层 KV 4 帧池化 attention | 21.58M | **9.406 dB** |
+| `pool_kv` | 4 层卷积 + 2 层 KV 4 帧池化 attention | 21.58M | 9.406 dB |
 | `static_stride` | `pool_kv` 时间轴 + 频率轴分层降帧率 | 20.27M | 9.103 dB |
 | `hourglass` | 时间 + 频率双轴按层降帧率（均衡） | 20.27M | 7.182 @25k |
 | `hourglass_fast` | 同上，更激进 | 20.26M | 7.807 @45k |
-| `patch_ffn` | `pool_kv` + 瘦身门控卷积 + 单 `bmm` `SlowBandAttention` + 无损时间打包 `PatchSwiGLU` | 11.88M* | 20k 全 50 首反超 `pool_kv` / `static_stride` |
-| `patch_ffn_fast` | 同 `patch_ffn`，更紧凑的卷积/FFN/慢带注意力宽度 | ~9.5M* | — |
+| `patch_ffn` | `pool_kv` + 瘦身门控卷积 + 单 `bmm` `SlowBandAttention` + 无损时间打包 `PatchSwiGLU` | 11.88M* | **9.473 dB** |
+| `patch_ffn_fast` | 同 `patch_ffn`，更紧凑的卷积/FFN/慢带注意力宽度 | 11.20M* | — |
 
 \* `mlp_expansion_factor=2`（`dim=192` 下 `patch_ffn` 约 `11.88M / 59.2 GF`，`dim=160` 下约 `8.88M / 43.3 GF`），支持 `BSRoformer` 与 `MelBandRoformer`。
 
