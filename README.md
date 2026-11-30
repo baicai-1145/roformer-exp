@@ -32,6 +32,8 @@ roformer-exp/
 | `hourglass` | 时间 + 频率双轴按层降帧率（均衡） | 20.27M | 7.182 @25k |
 | `hourglass_fast` | 同上，更激进 | 20.26M | 7.807 @45k |
 | `patch_ffn` | `pool_kv` + 瘦身门控卷积 + 单 `bmm` `SlowBandAttention` + 无损时间打包 `PatchSwiGLU` | 11.88M* | **9.473 dB** |
+| `patch_ffn_stream` | 同 `patch_ffn`，8s 滑窗 `PooledKV`（`+8 blk` 前瞻）+ 非对称卷积（`23,7`），支持 `StreamingRoformer` 环形缓存流式（~0.37s 前瞻） | 11.88M* | 9.033 dB |
+| `patch_ffn_causal` | 同 `patch_ffn_stream`，严格纯因果（0 前瞻，仅 46.4 ms 块粒度） | 11.88M* | 8.081 dB |
 | `patch_ffn_fast` | 同 `patch_ffn`，更紧凑的卷积/FFN/慢带注意力宽度 | 11.20M* | — |
 
 \* `mlp_expansion_factor=2`（`dim=192` 下 `patch_ffn` 约 `11.88M / 59.2 GF`，`dim=160` 下约 `8.88M / 43.3 GF`），支持 `BSRoformer` 与 `MelBandRoformer`。

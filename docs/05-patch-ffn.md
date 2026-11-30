@@ -54,9 +54,22 @@
 - **56 窗同口径（50k 原版重载）**：中位 SI-SDR **`9.4726 dB`**（均值 `8.4642 dB`，`p10 = 1.874 dB`），以 **−51.7% 参数量、5.7×–6.9× 更低 FLOPs** 同时超过 `baseline`（**+0.178 dB**）、`pool_kv`（**+0.066 dB**）与 `static_stride`（**+0.370 dB**）。
 - **MUSDB18-HQ 全 50 首测试集（50k 原版重载，`chunk_size=131584`, `num_overlap=4`）**：中位 SI-SDR **`7.947 dB`**（均值 `7.046 dB`，`p10 = 3.626 dB`），中位 SDR **`8.527 dB`**（均值 `8.191 dB`）。
 
-## 5. 代码位置与用法
+## 5. 流式变体：`patch_ffn_stream`（~0.37s 前瞻）与 `patch_ffn_causal`（纯因果）
 
-- `pymss_core/modules/bs_roformer/variants.py`：`PatchSwiGLU`、`PATCH_FFN_PROFILES`、单次 `bmm` 融合 `SlowBandAttention`、`forward_roformer_variant_mask_core`
+在老旧 x86 CPU（如 EPYC 7532 Zen 2 单节点 8 核）和移动端 CPU 上，直接单次喂入 24s 长音频会产生 `98.5 MB` 主干激活图打穿 L3 缓存（`RMSNorm` + `copy_` 带宽占 58% 总耗时）。将 L0/L4 `PooledKVAttention` 改为 **8s 滑窗环形 KV Cache**、L1/2/3/5 `TemporalConvBlock` 改为 **30 帧环形卷积缓存** 后，通过 `StreamingRoformer.separate_streaming(audio, t_step=64)` 可以把单包主干激活压到 **`3.05 MB`（L3 全驻留）**，EPYC 7532 8 核纯 PyTorch `fp32` 跑 24s 从 `6.89s` 直接砍半到 **`3.45s`（`6.9×` 实时，相对 `baseline` 实测快 `7.3×`）**，且流式切分与整段前向严格等价（`max_wav_diff = 8.48e-6`）。
+
+50k `aw.yaml` 完全同配方实测对比（全 `11.88M, mlp=2`，原生 `BSRoformer` 严格重载）：
+
+| 变体 | 前瞻延迟 | EPYC 7532 8 核 (24s / RTF) | 56 窗中位 (`fp32`) | 56 窗 `p10` | **全 50 首中位 SI-SDR** | **全 50 首中位 SDR** |
+|---|---:|---:|---:|---:|---:|---:|
+| `patch_ffn`（双向满血） | 整块 (8s) | `5063 ms` (`0.211`, 3×8s) | **9.4689 dB** | `1.874 dB` | **7.947 dB** | **8.527 dB** |
+| **`patch_ffn_stream` ⭐** | **`~0.37s`** | **`3450 ms` (`0.145` / 6.9×)** | **`9.0331 dB`** | **`2.921 dB`** | **`7.821 dB`** (`−0.126`) | **`8.415 dB`** (`−0.112`) |
+| `patch_ffn_causal` | `0.05s` | `3450 ms` (`0.145` / 6.9×) | `8.0809 dB` | `2.280 dB` | `7.126 dB` (`−0.821`) | `7.882 dB` (`−0.645`) |
+
+## 6. 代码位置与用法
+
+- `pymss_core/modules/bs_roformer/variants.py`：`PatchSwiGLU`、`PATCH_FFN_PROFILES`（含 `patch_ffn_stream` / `patch_ffn_causal`）、单次 `bmm` 融合 `SlowBandAttention`、`_FastNPUAsymDWConv1d`、`forward_roformer_variant_mask_core`
+- `pymss_core/modules/bs_roformer/streaming.py`：`StreamingRoformer`、`StreamingState`（8s 环形 KV Cache + 30 帧卷积缓存 + 4 帧对齐前瞻缓冲）
 - `pymss_core/modules/bs_roformer/npu_fast.py`：Ascend NPU 训练加速原语（`BatchedBandSplit`、`BatchedMaskEstimator`、`FastGemmSTFT/ISTFT`、`enable_npu_fast_training`、`export_standard_state_dict`）
-- `pymss_core/modules/bs_roformer/bs_roformer.py` & `mel_band_roformer.py`：双模型统一支持 `variant="patch_ffn"` / `"patch_ffn_fast"`
-- `pymsst` 训练：`pymsst train --model-type bs_roformer --variant patch_ffn ...`（或 `--model-type mel_band_roformer --variant patch_ffn`）
+- `pymss_core/modules/bs_roformer/bs_roformer.py` & `mel_band_roformer.py`：双模型统一支持 `variant="patch_ffn"` / `"patch_ffn_fast"` / `"patch_ffn_stream"` / `"patch_ffn_causal"`
+- `pymsst` 训练：`pymsst train --model-type bs_roformer --variant patch_ffn_stream ...`

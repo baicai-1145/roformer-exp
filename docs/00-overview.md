@@ -23,7 +23,9 @@
 | H4 | `hourglass` | 20,267,200 | 时间轴与频率轴都按层分配 stride / 潜带数，均衡档 |
 | H4s | `hourglass_fast` | 20,264,896 | 同 `hourglass`，更激进的 stride 分配 |
 | — | `patch_ffn` | 19,626,234（`mlp=4`）/ 11,882,490（`mlp=2`） | `static_stride` + 全层无损 4 帧 `PatchSwiGLU` + 精简时间卷积(`mult=1.5`) + 单 BMM 融合 `SlowBandAttention`（同时支持 `BSRoformer` 与 `MelBandRoformer`） |
-| — | `patch_ffn_fast` | 18,940,916（`mlp=4`）/ 11,197,172（`mlp=2`） | 同 `patch_ffn`，时间卷积 `mult=1.0`，面向极致速度档 |
+| — | `patch_ffn_stream` | 19,626,234（`mlp=4`）/ 11,882,490（`mlp=2`） | 同 `patch_ffn`，8s 滑窗 `PooledKV`（`kv_la=8 blk`）+ 非对称卷积（`23,7`，~0.37s 前瞻），支持 `StreamingRoformer` L3 缓存驻留流式推理 |
+| — | `patch_ffn_causal` | 19,626,234（`mlp=4`）/ 11,882,490（`mlp=2`） | 同 `patch_ffn_stream`，严格纯因果（0 前瞻，`conv_rpad=0, kv_la=0`） |
+| — | `patch_ffn_fast` | 18,940,916（`mlp=4`）/ 11,197,172（`mlp=2`） | 同 `patch_ffn`，时间卷积 `mult=1.25`，面向极致速度档 |
 
 参数量的指纹式一致（逐位相同）是迁移正确的直接证据：`2350 -> 20,274,048` 等数字与历史实验记录完全对齐。
 
@@ -48,6 +50,8 @@
 | `hourglass` | 7.182 @25k | −1.13 @25k | 20.27M | 58.1 GFLOP / 7.7 ms（−40.2%） |
 | `hourglass_fast` | 7.807 @45k | −1.13 @45k | 20.26M | 51.8 GFLOP / 7.1 ms（−46.7%） |
 | `patch_ffn` | **9.473** | **+0.18** | **11.88M**（`mlp=2`） | **59.2 GFLOP / 5.2 ms**（−39.0%，950PR） |
+| `patch_ffn_stream` | 9.033 | −0.26 | 11.88M（`mlp=2`） | 59.2 GFLOP / EPYC 8 核流式 6.9× 实时（~0.37s 前瞻） |
+| `patch_ffn_causal` | 8.081 | −1.21 | 11.88M（`mlp=2`） | 59.2 GFLOP / EPYC 8 核流式 6.9× 实时（纯因果） |
 
 `hourglass` 与 `hourglass_fast` 的对照必须按同 step 比较，见 `docs/04-hourglass.md`。
 
