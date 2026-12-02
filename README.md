@@ -33,6 +33,7 @@ roformer-exp/
 | `hourglass_fast` | 同上，更激进 | 20.26M | 7.807 @45k |
 | `patch_ffn` | `pool_kv` + 瘦身门控卷积 + 单 `bmm` `SlowBandAttention` + 无损时间打包 `PatchSwiGLU` | 11.88M* | **9.473 dB** |
 | `patch_ffn_stream` | 同 `patch_ffn`，8s 滑窗 `PooledKV`（`+8 blk` 前瞻）+ 非对称卷积（`23,7`），支持 `StreamingRoformer` 环形缓存流式（~0.37s 前瞻） | 11.88M* | 9.033 dB |
+| `patch_ffn_stream_s4` | **定型生产配置**：`stride(1,4×)` FFN + `hop640` + `kv69`（4s 窗）+ 零拷贝 NHWC 流式优化；支持任意 `depth>=2` 次线性缩放与 `SharedMultiStemMaskEstimator`（4~53 轨 $O(1)$） | 12.32M* (`d6`) / 33.44M (`d12`) | **9.117 dB**（**9.60 dB cSDR**） |
 | `patch_ffn_causal` | 同 `patch_ffn_stream`，严格纯因果（0 前瞻，仅 46.4 ms 块粒度） | 11.88M* | 8.081 dB |
 | `patch_ffn_fast` | 同 `patch_ffn`，更紧凑的卷积/FFN/慢带注意力宽度 | 11.20M* | — |
 
@@ -62,8 +63,7 @@ model:
 
 推理（`pymss`）：配置里带 `variant` 的 checkpoint 直接按 `auto` 加载，无需额外参数。
 
-变体要求 `depth=6`、`skip_connection=false`，且不能与 `conformer` / `use_pope` 组合
-（构造时会显式报错，不会静默降级）。
+`patch_ffn*` 变体已支持任意 `depth>=2`（`dim>192` 自动启用次线性缩放，`num_stems>1` 自动启用 `SharedMultiStemMaskEstimator`）；其余早期变体要求 `depth=6`。全部变体均要求 `skip_connection=false`，且不能与 `conformer` / `use_pope` 组合（构造时会显式报错，不会静默降级）。
 
 ## 文档
 
@@ -75,6 +75,9 @@ model:
 | [`docs/03-static-stride.md`](docs/03-static-stride.md) | 频率轴分层重构与冻结权重审计 |
 | [`docs/04-hourglass.md`](docs/04-hourglass.md) | 双轴降帧率的 −1.1 dB 悬崖与停止理由 |
 | [`docs/05-patch-ffn.md`](docs/05-patch-ffn.md) | `patch_ffn`：从 `SubRoformer` 提取无损时间打包 `PatchSwiGLU` 翻过悬崖 |
+| [`docs/06-distillation-and-compression.md`](docs/06-distillation-and-compression.md) | 蒸馏、低秩探针、激活秩审计与 `stride 2→4` 推进战役 |
+| [`docs/07-overnight-campaign.md`](docs/07-overnight-campaign.md) | `StepLR` 管道审计、微调天花板、`kv69` 免费午餐与 `hop640` 生产配置 |
+| [`docs/08-streaming-scaling-and-multistem.md`](docs/08-streaming-scaling-and-multistem.md) | 零掉分流式布局优化（EPYC 9.69×）、论文 50 首 `cSDR`（9.60 dB）、`d12/dim384` 次线性缩放（10.05×）与 53 轨 `SharedMultiStemMaskEstimator` |
 
 指标：`results/median-sisdr.csv`（逐 5k step 曲线）、`results/cost.csv`（参数/FLOPs/延迟/step 时间）。
 

@@ -64,6 +64,9 @@
 | `docs/03-static-stride.md` | `static_stride`：频率轴分层重构，以及频率轴冻结权重审计 |
 | `docs/04-hourglass.md` | `hourglass` / `hourglass_fast`：双轴降帧率，−1.1 dB 悬崖与停止理由 |
 | `docs/05-patch-ffn.md` | `patch_ffn` / `patch_ffn_fast`：突破 hourglass 悬崖，50 首完整测试集胜出 `pool_kv` / `static_stride` 且 GFLOP 再降 40%+ |
+| `docs/06-distillation-and-compression.md` | 蒸馏证伪、低秩与激活秩审计、`stride 2→4` 质量反超 |
+| `docs/07-overnight-campaign.md` | `StepLR` 管道审计、微调天花板、`kv69` 零训练免费午餐与 `hop640` 生产定型 |
+| `docs/08-streaming-scaling-and-multistem.md` | 0.000 dB 流式热路径优化（9.69×）、论文 `cSDR`（9.60 dB）、`d12/dim384` 缩放法则（9.32×–10.05×）与 53 轨共享基底多轨头 |
 
 ## 4. 已被证伪的方向
 
@@ -78,6 +81,8 @@
 | block 内广播代替插值（`ffinterp4_all`） | −13.17 dB |
 | 62 带压成 8–12 组 / BandUNet | −5 ~ −9 dB |
 | 频率轴 0–2 层降帧率（`hourglass`、`hourglass_fast` 都踩到） | −1.1 dB 悬崖 |
+| 时间卷积核 `k=31 → 15`（`patch_ffn_stream_s4_k15`） | EPYC 实测反慢（RTF `0.1125` vs `0.1084`）且掉 `−0.12 dB` |
+| `SlowBandAttention` 6D 视图融合门控乘法 | 破坏 CPU SIMD 向量化，单算子慢 20% |
 
 ## 5. 工程约束
 
