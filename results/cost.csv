@@ -3,6 +3,9 @@
 # observed during training of hourglass / hourglass_fast and 470 ms for static_stride.
 # patch_ffn row uses mlp_expansion_factor=2 (11.88M); latency (5.19 ms) and bs=24 step time (159 ms)
 # were measured on Ascend 950PR with pymss_core.modules.bs_roformer.npu_fast enabled during training.
+# patch_ffn_stream_112 (9975626 params) step_ms=123 measured on 950PR (w112_ab50k, 50k run).
+# gflops/latency left EMPTY: CPU-side forward timing was 2342 ms on EPYC 7532, which is a
+# different protocol than this table; no NPU single-forward latency was measured. Do not extrapolate.
 variant,params,gflops,latency_ms,delta_gflops_vs_static_stride,step_ms
 baseline,24591340,,
 conv_time,21852956,,
@@ -14,3 +17,4 @@ hourglass_fast,20264896,51.8,7.1,-46.7%,413
 patch_ffn,11882490,59.2,5.19,-39.0%,159
 patch_ffn_stream,11882490,59.2,5.19,-39.0%,186
 patch_ffn_causal,11882490,59.2,5.19,-39.0%,186
+patch_ffn_stream_112,9975626,,,-,,123

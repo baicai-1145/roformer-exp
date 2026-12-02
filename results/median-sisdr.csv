@@ -98,3 +98,24 @@ patch_ffn_causal,35000,7.8245
 patch_ffn_causal,40000,7.7842
 patch_ffn_causal,45000,7.8577
 patch_ffn_causal,50000,8.0809
+patch_ffn_stream_112,5000,4.4408
+patch_ffn_stream_112,10000,5.4640
+patch_ffn_stream_112,15000,6.4639
+patch_ffn_stream_112,20000,6.8817
+patch_ffn_stream_112,25000,7.2123
+patch_ffn_stream_112,30000,7.4793
+patch_ffn_stream_112,35000,7.6679
+patch_ffn_stream_112,40000,7.8382
+patch_ffn_stream_112,45000,7.9119
+patch_ffn_stream_112,50000,8.0487
+
+# === 2026-12-02 overnight campaign (950PR, same harness) ===
+stride4_step50k_scratch,50000,8.9406
+ctrl_aw50k_ft20k,20000,9.1881
+stride4_hotstart_ft40k,20000,9.1639
+streamft_from_offline947,20000,8.9936
+hop640_s4_lr5e5_30k,20000,8.7410
+hop640_s4_lr1e4_20k,20000,8.9280
+hop640_kv69_zeroshot,0,9.1167
+hop640_kv34_zeroshot,0,8.9909
+hop640_kv17_zeroshot,0,8.7261
